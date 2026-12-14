@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import se.lexicon.flightbooking_api.dto.ChatRequest;
 import se.lexicon.flightbooking_api.dto.ChatResponse;
-import se.lexicon.flightbooking_api.service.ChatService;
+import se.lexicon.flightbooking_api.ai.ChatService;
 
 @RestController
 @RequestMapping("/api")

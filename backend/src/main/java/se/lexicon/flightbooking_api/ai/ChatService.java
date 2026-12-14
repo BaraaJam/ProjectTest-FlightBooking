@@ -1,4 +1,4 @@
-package se.lexicon.flightbooking_api.service;
+package se.lexicon.flightbooking_api.ai;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.session.EventFilter;
@@ -15,14 +15,20 @@ public class ChatService {
     private final ChatClient chatClient;
 
     public ChatService(ChatClient.Builder builder,
-                       SessionService sessionService) {
+                       SessionService sessionService,
+                       FlightBookingTools flightBookingTools) {
+
         this.chatClient = builder
+
                 .defaultAdvisors(
                         SessionMemoryAdvisor.builder(sessionService)
                                 .eventFilter(EventFilter.lastN(10))
                                 .messageFilter(MessageFilter.skipEmptyMessages())
                                 .build()
                 )
+
+                .defaultTools(flightBookingTools)
+
                 .defaultSystem("""
                 Role: You are SkyAssist, the assistant of the Flight Reservation System.
                 You help users find, book, and cancel flights.
