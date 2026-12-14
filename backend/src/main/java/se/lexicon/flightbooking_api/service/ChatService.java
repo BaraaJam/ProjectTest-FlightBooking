@@ -1,9 +1,12 @@
 package se.lexicon.flightbooking_api.service;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.session.EventFilter;
+import org.springframework.ai.session.MessageFilter;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionMemoryAdvisor;
 import org.springframework.stereotype.Service;
-import se.lexicon.flightbooking_api.dto.ChatRequest;
-import se.lexicon.flightbooking_api.dto.ChatResponse;
+import reactor.core.publisher.Flux;
 
 
 @Service
@@ -11,8 +14,15 @@ public class ChatService {
 
     private final ChatClient chatClient;
 
-    public ChatService(ChatClient.Builder builder) {
+    public ChatService(ChatClient.Builder builder,
+                       SessionService sessionService) {
         this.chatClient = builder
+                .defaultAdvisors(
+                        SessionMemoryAdvisor.builder(sessionService)
+                                .eventFilter(EventFilter.lastN(10))
+                                .messageFilter(MessageFilter.skipEmptyMessages())
+                                .build()
+                )
                 .defaultSystem("""
                 Role: You are SkyAssist, the assistant of the Flight Reservation System.
                 You help users find, book, and cancel flights.
@@ -47,13 +57,27 @@ public class ChatService {
                 .build();
     }
 
-    public ChatResponse chat(ChatRequest request) {
+    public String chat(String conversationId, String message) {
+        if (conversationId == null || message == null) {
+            throw new IllegalArgumentException("conversationId and message cannot be null.");
+        }
 
-        return new ChatResponse(
-                chatClient.prompt()
-                        .user(request.message())
+        return this.chatClient.prompt()
+                        .user(message)
+                        .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, conversationId))
                         .call()
-                        .content()
-        );
+                        .content();
+    }
+
+    public Flux<String> chatStream(String conversationId, String message) {
+        if (conversationId == null || message == null) {
+            throw new IllegalArgumentException("conversationId and message cannot be null.");
+        }
+
+        return this.chatClient.prompt()
+                .user(message)
+                .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, conversationId))
+                .stream()
+                .content();
     }
 }

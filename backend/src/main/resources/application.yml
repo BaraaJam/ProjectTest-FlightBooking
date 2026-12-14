@@ -20,6 +20,11 @@ spring:
         model: gpt-6-luna
         reasoning-effort: low
 
+    session:
+      repository:
+        jdbc:
+          initialize-schema: always
+
 springdoc:
   api-docs:
     path: /v3/api-docs
