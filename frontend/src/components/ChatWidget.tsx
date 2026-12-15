@@ -1,0 +1,114 @@
+import { useEffect, useRef, useState } from "react";
+import { MessageCircle, Send, X } from "lucide-react";
+import { sendChatMessage } from "../api/chat";
+import type { ChatMessage } from "../api/types";
+import { getConversationId } from "../lib/conversation";
+
+// Builds one chat bubble object
+function createMessage(sender: ChatMessage["sender"], text: string): ChatMessage {
+    return { id: crypto.randomUUID(), sender, text, createdAt: new Date().toISOString() };
+}
+
+export default function ChatWidget() {
+    const [isOpen, setIsOpen] = useState(false);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [input, setInput] = useState("");
+    const [isSending, setIsSending] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const bottomRef = useRef<HTMLDivElement>(null);
+
+    // Scroll to the newest message
+    useEffect(() => {
+        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [messages, isSending]);
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const text = input.trim();
+        if (!text || isSending) return;
+
+        setMessages((prev) => [...prev, createMessage("user", text)]);
+        setInput("");
+        setError(null);
+        setIsSending(true);
+
+        try {
+            const data = await sendChatMessage({ conversationId: getConversationId(), message: text });
+            setMessages((prev) => [...prev, createMessage("assistant", data.reply)]);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "The assistant could not be reached.");
+        } finally {
+            setIsSending(false);
+        }
+    };
+
+    return (
+        <>
+            <button
+                type="button"
+                onClick={() => setIsOpen(true)}
+                aria-label="Open chat"
+                aria-hidden={isOpen}
+                tabIndex={isOpen ? -1 : 0}
+                className={`fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-md bg-slate-900 text-white shadow-lg transition-all duration-200 ease-out hover:bg-slate-800 motion-reduce:transition-none ${
+                    isOpen ? "pointer-events-none scale-75 opacity-0" : "scale-100 opacity-100"
+                }`}
+            >
+                <MessageCircle className="h-6 w-6" />
+            </button>
+
+            <section
+                aria-label="Chat assistant"
+                aria-hidden={!isOpen}
+                inert={!isOpen}
+                className={`fixed inset-x-0 bottom-0 top-20 z-40 flex origin-bottom flex-col overflow-hidden bg-white transition-all duration-200 ease-out sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[600px] sm:max-h-[calc(100dvh-3rem)] sm:w-96 sm:origin-bottom-right sm:rounded-md  sm:shadow-2xl motion-reduce:transition-none ${
+                    isOpen
+                        ? "pointer-events-auto visible translate-y-0 scale-100 opacity-100"
+                        : "pointer-events-none invisible translate-y-3 scale-95 opacity-0"
+                }`}
+            >
+                <header className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
+                    <h2 className="font-semibold">SkyAssist</h2>
+                    <button type="button" onClick={() => setIsOpen(false)} aria-label="Close chat" className="rounded p-1 hover:bg-slate-100">
+                        <X className="h-5 w-5" />
+                    </button>
+                </header>
+
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+                    {messages.length === 0 && (
+                        <p className="text-sm text-slate-500">Hi! Ask me about flights, bookings or cancellations.</p>
+                    )}
+
+                    {messages.map((m) => (
+                        <div key={m.id} className={m.sender === "user" ? "flex justify-end" : "flex justify-start"}>
+                            <p className={`max-w-[80%] min-h-0 whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${
+                                m.sender === "user" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-900"
+                            }`}>
+                                {m.text}
+                            </p>
+                        </div>
+                    ))}
+
+                    {isSending && <p className="text-sm text-slate-500">SkyAssist is answering…</p>}
+                    {error && <p role="alert" className="max-w-[80%] min-h-0 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+                    <div ref={bottomRef}/>
+
+
+                </div>
+
+                <form onSubmit={handleSubmit} className="shrink-0 flex gap-2 border-t border-slate-300 p-3">
+                    <input
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        placeholder="Type a message…"
+                        aria-label="Message"
+                        className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm selection:bg-slate-900 selection:text-white focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                    />
+                    <button type="submit" disabled={isSending || !input.trim()} aria-label="Send" className="rounded-lg bg-slate-900 px-3 text-white disabled:opacity-50">
+                        <Send className="h-4 w-4" />
+                    </button>
+                </form>
+            </section>
+        </>
+    );
+}

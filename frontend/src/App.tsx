@@ -2,6 +2,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import FlightsPage from "./pages/FlightsPage";
 import BookingsPage from "./pages/BookingsPage";
+import ChatWidget from "./components/ChatWidget";
 
 function App() {
     const location = useLocation();
@@ -19,6 +20,7 @@ function App() {
                     </Routes>
                 </div>
             </main>
+            <ChatWidget />
         </div>
     );
 }
