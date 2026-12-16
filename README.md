@@ -2,9 +2,11 @@
 
 # Flight Reservation UI
 
-A React and TypeScript frontend for a provided Spring Boot flight booking API.
+A React and TypeScript frontend for a provided Spring Boot flight booking API, extended with an AI booking assistant.
 
-Users can browse flights, book one with a name and email, look up their bookings by email, and cancel a booking.
+Users can browse flights, book one with a name and email, look up their bookings by email, and cancel a booking. They can also do all of this in a chat with the assistant.
+
+> This repository is reused for two project tests: **1.** the React frontend, **2.** the AI assistant (Spring AI + OpenAI) on branch `feat/ai-assistant`.
 
 ![Flights list](docs/screenshots/flights.webp)
 
@@ -13,6 +15,7 @@ Users can browse flights, book one with a name and email, look up their bookings
 ## Contents
 
 - [Features](#features)
+- [AI assistant](#ai-assistant)
 - [Screens](#screens)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
@@ -36,6 +39,19 @@ Users can browse flights, book one with a name and email, look up their bookings
 | Look up bookings by email | Server-side filter by passenger email |
 | Cancel a booking | Same row, with a pending state |
 | Responsive navigation | Inline links above 768px, a glass menu below |
+| AI chat assistant | Floating chat on every page. Searches, books, and cancels flights. |
+
+## AI assistant
+
+| Part | Implementation |
+|---|---|
+| Model | OpenAI through Spring AI `ChatClient` |
+| System prompt | Role, booking and cancel rules, confirm-before-acting, never invent data |
+| History | Last 10 messages per `conversationId`, stored with the Spring AI JDBC session repository |
+| Tools | Find available flights, find all flights, book, cancel, show my bookings |
+| Validation | The booking tool validates name and email with the DTO rules before it calls the service |
+| Streaming | `POST /api/chat/stream` returns the reply as a `Flux<String>` |
+| Chat UI | Floating button. Full screen below 640px, a panel above. Markdown replies, typing indicator, error message. |
 
 ## Screens
 
@@ -53,10 +69,12 @@ Users can browse flights, book one with a name and email, look up their bookings
 | Language | TypeScript |
 | Build | Vite 8 |
 | Routing | React Router 7 |
+| Markdown | `react-markdown`, `remark-gfm` |
 | Styling | Tailwind CSS v4 |
 | Icons | `lucide-react` |
 | Lint | oxlint |
 | API | Spring Boot 4, Java 25, MySQL |
+| AI | Spring AI 2.1, OpenAI |
 
 ---
 
@@ -65,17 +83,20 @@ Users can browse flights, book one with a name and email, look up their bookings
 ```
 frontend/src/
 ├── api/
+│   ├── chat.ts          chat endpoint
 │   ├── client.ts        fetch wrapper, error parsing
 │   ├── flights.ts       one function per endpoint
 │   └── types.ts         mirrors the backend DTOs
 ├── components/
 │   ├── BookingForm.tsx  form with client-side validation
+│   ├── ChatWidget.tsx   floating chat: messages, input, states
 │   ├── FlightListHeader.tsx  column labels for the list
 │   ├── FlightRow.tsx    one row: flight, route, price, action slot
 │   ├── Navbar.tsx       floating glass bar, mobile menu
 │   └── Toast.tsx        bottom toast, rendered in a portal
 ├── lib/
 │   ├── cache.ts         in-memory list cache
+│   ├── conversation.ts  conversation id in localStorage
 │   └── format.ts        date, time, EUR price
 └── pages/
     ├── FlightsPage.tsx
@@ -88,6 +109,18 @@ Rules the code follows:
 - All state is local. No global store.
 - No UI library. The brief asks for hooks, so the UI is built from hooks.
 - A component is extracted when it is reused, or when a block carries its own state. Pages stay long because they compose; they do not render.
+
+Backend AI code lives in its own package:
+
+```
+backend/src/main/java/se/lexicon/flightbooking_api/
+├── ai/
+│   ├── ChatService.java         ChatClient, system prompt, memory advisor
+│   └── FlightBookingTools.java  @Tool methods; validate, then call the service
+└── controller/ChatController.java   POST /api/chat, /api/chat/stream
+```
+
+`FlightBookingTools` is the AI's entry point, like a controller is for HTTP. The business rules stay in `FlightBookingService`.
 
 ### Data flow
 
@@ -121,6 +154,12 @@ Windows:
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
+```
+
+Set the OpenAI key first. It is read from the environment and never stored in the repository:
+
+```bash
+export OPENAI_API_KEY=your-key        # PowerShell: $env:OPENAI_API_KEY="your-key"
 ```
 
 The API runs on `http://localhost:8080`. Swagger UI: `http://localhost:8080/swagger-ui.html`.
@@ -170,6 +209,8 @@ Base URL: `http://localhost:8080`
 | POST | `/api/flights/{flightId}/book` | `{ passengerName, passengerEmail }` | 200 `FlightBookingDTO` |
 | GET | `/api/flights/bookings?email=` | – | 200 `FlightBookingDTO[]` |
 | DELETE | `/api/flights/{flightId}/cancel?email=` | – | 204, empty body |
+| POST | `/api/chat` | `{ conversationId, message }` | 200 `{ reply }` |
+| POST | `/api/chat/stream` | `{ conversationId, message }` | 200 text stream |
 
 ### Contract notes
 
@@ -193,6 +234,9 @@ These are the decisions worth explaining in a review.
 | A hidden form stayed in the tab order | `inert` on the collapsed wrapper. It removes the subtree from the accessibility tree and blocks focus. |
 | The toast appeared mid-page | The route wrapper animates with a transform, which captures `fixed` children. The toast renders into `document.body` with a portal. |
 | Duplicate seed rows on every restart | The provided runner now checks `count() > 0` before inserting. |
+| The AI could book with an invalid name or email | Tools call the service directly, so the controller's `@Valid` never runs. The booking tool runs the same DTO rules with `Validator` and returns the messages to the model. |
+| OpenAI rejected every request after tools were added | `gpt-6-luna` does not allow tools with reasoning on `/v1/chat/completions`. `reasoning-effort` is set to `none`. |
+| Wide Markdown tables broke the chat bubble | The prompt asks for lists and EUR prices. `remark-gfm` still renders a table, and it scrolls sideways. |
 | Slow or failed request leaves a stale screen | An error never replaces a list that is already on screen. A banner appears above the current data, and the next visit refetches. |
 
 ---
@@ -234,6 +278,8 @@ The interface is a booking tool, not a marketing page. The price and status are 
 - The API sends no currency. EUR is a display decision on the frontend.
 - Requests are not cancelled with an `AbortController` yet. A fast filter toggle can let an older response arrive last.
 - The frontend does not add airports, sorting, or payments. The API has no data for them.
+- The chat shows only the messages of the current page visit. The backend keeps the history, but there is no endpoint to load it yet.
+- The AI can still make mistakes. Java validation and service rules protect the data.
 
 ---
 
@@ -261,7 +307,11 @@ The interface is a booking tool, not a marketing page. The price and status are 
 2. Move the flight cache into a small query hook with a stale time.
 3. Add a booking route with a deep link, so a booking page can be shared.
 4. Add component tests for the API layer's error parsing.
+5. Login, so "my bookings" uses the signed-in user and not a typed email.
+6. A booking reference code plus email for lookups.
+7. Flight cards with a Book button inside the chat.
+8. A history endpoint, so old chat messages and their times show after a reload.
 
 ---
 
-Built as part of the Lexicon ReactJS course.
+Built as part of the Lexicon ReactJS and Spring AI courses.
