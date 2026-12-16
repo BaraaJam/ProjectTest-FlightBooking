@@ -1,3 +1,5 @@
+import remarkGfm from "remark-gfm";
+import Markdown from "react-markdown";
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, Send, X } from "lucide-react";
 import { sendChatMessage } from "../api/chat";
@@ -81,11 +83,13 @@ export default function ChatWidget() {
 
                     {messages.map((m) => (
                         <div key={m.id} className={m.sender === "user" ? "flex justify-end" : "flex justify-start"}>
-                            <p className={`max-w-[80%] min-h-0 whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${
-                                m.sender === "user" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-900"
+                            <div className={`max-w-[80%] rounded-md px-3 py-2 text-sm [&_table]:block [&_table]:overflow-x-auto [&_th]:px-2 [&_td]:px-2 [&_th]:text-left ${
+                                m.sender === "user"
+                                    ? "whitespace-pre-wrap bg-slate-900 text-white"
+                                    : "bg-slate-100 text-slate-900 [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
                             }`}>
-                                {m.text}
-                            </p>
+                                {m.sender === "assistant" ? <Markdown remarkPlugins={[remarkGfm]}>{m.text}</Markdown> : m.text}
+                            </div>
                         </div>
                     ))}
 
