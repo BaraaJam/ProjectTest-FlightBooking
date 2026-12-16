@@ -12,6 +12,7 @@ import se.lexicon.flightbooking_api.dto.FlightBookingDTO;
 import se.lexicon.flightbooking_api.dto.FlightListDTO;
 import se.lexicon.flightbooking_api.service.FlightBookingService;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -23,10 +24,19 @@ public class FlightBookingTools {
     private final FlightBookingService flightBookingService;
     private final Validator validator;
 
-    @Tool(description = "Get all flights that are available to book. "
-            + "Each flight has an id, flight number, departure and arrival time, destination and price.")
-    public List<AvailableFlightDTO> findAvailableFlights() {
-        return flightBookingService.findAvailableFlights();
+    @Tool(description = "Search available flights. All filters are optional. "
+            + "Without filters it returns all available flights")
+    public List<AvailableFlightDTO> searchAvailableFlights(
+            @ToolParam(required = false, description = "City, for example Paris") String destination,
+            @ToolParam(required = false, description = "Maximum price in EUR") Double maxPrice,
+            @ToolParam(required = false, description = "Departure date as yyyy-MM-dd") String departureDate) {
+
+        LocalDate date = (departureDate == null || departureDate.isBlank()) ? null: LocalDate.parse(departureDate);
+        return flightBookingService.findAvailableFlights().stream()
+                .filter(f -> destination == null || f.destination().equalsIgnoreCase(destination))
+                .filter(f -> maxPrice == null || f.price() <= maxPrice)
+                .filter(f -> date == null || f.departureTime().toLocalDate().equals(date))
+                .toList();
     }
 
     @Tool(description = "Book an available flight for a passenger. "
