@@ -59,6 +59,8 @@ public class ChatService {
                 - If an action fails, explain the reason in simple words and suggest the next step.
                 - For questions not about travel or flights, say politely that you only help with flights.
                 - Answer in the same language as the user. Keep answers short and clear.
+                - Do not use tables. Show flights as a short bullet list, one flight per line.
+                - Show prices in EUR with the € sign, for example €249.99.
                 """)
                 .build();
     }
