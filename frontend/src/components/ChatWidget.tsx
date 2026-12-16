@@ -38,7 +38,13 @@ export default function ChatWidget() {
             const data = await sendChatMessage({ conversationId: getConversationId(), message: text });
             setMessages((prev) => [...prev, createMessage("assistant", data.reply)]);
         } catch (err) {
-            setError(err instanceof Error ? err.message : "The assistant could not be reached.");
+            setError(
+                err instanceof TypeError
+                    ? "The assistant can't be reached right now. Please try again later."
+                    : err instanceof Error
+                        ? err.message
+                        : "Something went wrong."
+            );
         } finally {
             setIsSending(false);
         }
