@@ -8,33 +8,23 @@ import org.springframework.ai.session.advisor.SessionMemoryAdvisor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
 
 @Service
 public class ChatService {
 
-    private final ChatClient chatClient;
-
-    public ChatService(ChatClient.Builder builder,
-                       SessionService sessionService,
-                       FlightBookingTools flightBookingTools) {
-
-        this.chatClient = builder
-
-                .defaultAdvisors(
-                        SessionMemoryAdvisor.builder(sessionService)
-                                .eventFilter(EventFilter.lastN(10))
-                                .messageFilter(MessageFilter.skipEmptyMessages())
-                                .build()
-                )
-
-                .defaultTools(flightBookingTools)
-
-                .defaultSystem("""
+    private static final String SYSTEM_PROMPT = """
                 Role: You are SkyAssist, the assistant of the Flight Reservation System.
                 You help users find, book, and cancel flights.
-
+                
+                Current date and time: %s
+                
                 What you can do:
                 - Show all flights or only available flights.
+                - Search available flights by destination, maximum price, or departure date.
                 - Book an available flight.
                 - Show a user's bookings by email.
                 - Cancel a booking.
@@ -61,8 +51,31 @@ public class ChatService {
                 - Answer in the same language as the user. Keep answers short and clear.
                 - Do not use tables. Show flights as a short bullet list, one flight per line.
                 - Show prices in EUR with the € sign, for example €249.99.
-                """)
+                """;
+
+    private final ChatClient chatClient;
+
+    public ChatService(ChatClient.Builder builder,
+                       SessionService sessionService,
+                       FlightBookingTools flightBookingTools) {
+
+        this.chatClient = builder
+
+                .defaultAdvisors(
+                        SessionMemoryAdvisor.builder(sessionService)
+                                .eventFilter(EventFilter.lastN(10))
+                                .messageFilter(MessageFilter.skipEmptyMessages())
+                                .build()
+                )
+
+                .defaultTools(flightBookingTools)
                 .build();
+    }
+
+    private String systemPrompt() {
+        String now = LocalDateTime.now()
+                .format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.ENGLISH));
+        return SYSTEM_PROMPT.formatted(now);
     }
 
     public String chat(String conversationId, String message) {
@@ -71,10 +84,11 @@ public class ChatService {
         }
 
         return this.chatClient.prompt()
-                        .user(message)
-                        .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, conversationId))
-                        .call()
-                        .content();
+                .system(systemPrompt())
+                .user(message)
+                .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, conversationId))
+                .call()
+                .content();
     }
 
     public Flux<String> chatStream(String conversationId, String message) {
@@ -83,6 +97,7 @@ public class ChatService {
         }
 
         return this.chatClient.prompt()
+                .system(systemPrompt())
                 .user(message)
                 .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, conversationId))
                 .stream()
