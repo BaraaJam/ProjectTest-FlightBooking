@@ -11,6 +11,12 @@ function createMessage(sender: ChatMessage["sender"], text: string): ChatMessage
     return { id: crypto.randomUUID(), sender, text, createdAt: new Date().toISOString() };
 }
 
+const SUGGESTED_PROMPTS = [
+    "Show available flights",
+    "Show my bookings",
+    "Cancel my booking",
+];
+
 export default function ChatWidget() {
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -24,9 +30,8 @@ export default function ChatWidget() {
         bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages, isSending]);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        const text = input.trim();
+    // Send one message. Used by the form AND the buttons.
+    const sendMessage = async (text : string) => {
         if (!text || isSending) return;
 
         setMessages((prev) => [...prev, createMessage("user", text)]);
@@ -34,8 +39,8 @@ export default function ChatWidget() {
         setError(null);
         setIsSending(true);
 
-        try {
-            const data = await sendChatMessage({ conversationId: getConversationId(), message: text });
+        try{
+            const data = await sendChatMessage({ conversationId: getConversationId(), message: text});
             setMessages((prev) => [...prev, createMessage("assistant", data.reply)]);
         } catch (err) {
             setError(
@@ -48,6 +53,13 @@ export default function ChatWidget() {
         } finally {
             setIsSending(false);
         }
+
+    };
+
+    // The form only stops the reload, then passes the typed text on.
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        sendMessage(input.trim());
     };
 
     return (
@@ -84,7 +96,22 @@ export default function ChatWidget() {
 
                 <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
                     {messages.length === 0 && (
-                        <p className="text-sm text-slate-500">Hi! Ask me about flights, bookings or cancellations.</p>
+                        <div className="space-y-3">
+                            <p className="text-sm text-slate-500">Hi! Ask me about flights, bookings or cancellations.</p>
+                            <div className="flex flex-wrap gap-2">
+                                {SUGGESTED_PROMPTS.map((prompt) => (
+                                    <button
+                                        key={prompt}
+                                        type="button"
+                                        onClick={() => sendMessage(prompt)}
+                                        disabled={isSending}
+                                        className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-50"
+                                    >
+                                        {prompt}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
                     )}
 
                     {messages.map((m) => (

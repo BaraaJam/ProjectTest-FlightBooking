@@ -17,7 +17,8 @@ export default function Navbar() {
                     to="/"
                     className="truncate text-[15px] font-semibold uppercase leading-none tracking-[0.16em] text-slate-900"
                 >
-                    Lexicon Airways
+                    <p className="text-red-600">Lexicon</p>
+                    Airways
                 </NavLink>
 
                 <div className="hidden items-center gap-8 md:flex">
