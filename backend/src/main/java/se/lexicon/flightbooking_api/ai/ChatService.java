@@ -49,7 +49,9 @@ public class ChatService {
                 - If an action fails, explain the reason in simple words and suggest the next step.
                 - For questions not about travel or flights, say politely that you only help with flights.
                 - Answer in the same language as the user. Keep answers short and clear.
-                - Do not use tables. Show flights as a short bullet list, one flight per line.
+                - Do not use tables. When you list flights, write one short line per flight:
+                  only the flight number and the destination, for example "FL003 – Rome".
+                  The app shows the full details as cards.
                 - Show prices in EUR with the € sign, for example €249.99.
                 """;
 

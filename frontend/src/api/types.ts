@@ -53,4 +53,5 @@ export type ChatMessage = {
     sender: "user" | "assistant";
     text: string;
     createdAt: string;
+    flights?: Flight[];
 };

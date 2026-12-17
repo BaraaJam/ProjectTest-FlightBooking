@@ -3,7 +3,10 @@ import Markdown from "react-markdown";
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, Send, X } from "lucide-react";
 import { sendChatMessage } from "../api/chat";
-import type { ChatMessage } from "../api/types";
+import type { ChatMessage, Flight } from "../api/types";
+import { findFlightNumbers } from "../lib/flightNumbers";
+import { getAllFlights } from "../api/flights";
+import ChatFlightCard from "./ChatFlightCard";
 import { getConversationId } from "../lib/conversation";
 
 // Builds one chat bubble object
@@ -41,7 +44,22 @@ export default function ChatWidget() {
 
         try{
             const data = await sendChatMessage({ conversationId: getConversationId(), message: text});
-            setMessages((prev) => [...prev, createMessage("assistant", data.reply)]);
+            const numbers = findFlightNumbers(data.reply);
+            let flights: Flight[] = [];
+
+            if (numbers.length > 0) {
+                try {
+                    const allFlights = await getAllFlights();   // fresh, so the status is current
+                    flights = numbers
+                        .map((n) => allFlights.find((f) => f.flightNumber === n))
+                        .filter((f): f is Flight => f !== undefined);
+                } catch {
+                    // The cards are extra. If this fails, the text reply still shows.
+                }
+            }
+
+            setMessages((prev) => [...prev, { ...createMessage("assistant", data.reply), flights }]);
+
         } catch (err) {
             setError(
                 err instanceof TypeError
@@ -115,16 +133,32 @@ export default function ChatWidget() {
                     )}
 
                     {messages.map((m) => (
-                        <div key={m.id} className={m.sender === "user" ? "flex justify-end" : "flex justify-start"}>
-                            <div className={`max-w-[80%] rounded-md px-3 py-2 text-sm [&_table]:block [&_table]:overflow-x-auto [&_th]:px-2 [&_td]:px-2 [&_th]:text-left ${
-                                m.sender === "user"
-                                    ? "whitespace-pre-wrap bg-slate-900 text-white"
-                                    : "bg-slate-100 text-slate-900 [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
-                            }`}>
-                                {m.sender === "assistant" ? <Markdown remarkPlugins={[remarkGfm]}>{m.text}</Markdown> : m.text}
+                        <div key={m.id} className="space-y-2">
+                            <div key={m.id} className={m.sender === "user" ? "flex justify-end" : "flex justify-start"}>
+                                <div className={`max-w-[80%] rounded-md px-3 py-2 text-sm [&_table]:block [&_table]:overflow-x-auto [&_th]:px-2 [&_td]:px-2 [&_th]:text-left ${
+                                    m.sender === "user"
+                                        ? "whitespace-pre-wrap bg-slate-900 text-white"
+                                        : "bg-slate-100 text-slate-900 [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                                }`}>
+                                    {m.sender === "assistant" ? <Markdown remarkPlugins={[remarkGfm]}>{m.text}</Markdown> : m.text}
+                                </div>
                             </div>
+
+                            {m.flights && m.flights.length > 0 && (
+                                <ul className="space-y-2">
+                                    {m.flights.map((f) => (
+                                        <ChatFlightCard
+                                            key={f.id}
+                                            flight={f}
+                                            disabled={isSending}
+                                            onBook={(n) => sendMessage(`Book ${n}`)}
+                                        />
+                                    ))}
+                                </ul>
+                            )}
                         </div>
                     ))}
+
 
                     {isSending && <p className="text-sm text-slate-500">SkyAssist is answering…</p>}
                     {error && <p role="alert" className="max-w-[80%] min-h-0 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
