@@ -8,6 +8,7 @@ import FlightRow from "../components/FlightRow";
 import Toast from "../components/Toast";
 import { readCache, writeCache } from "../lib/cache";
 import type { AvailableFlight, Flight } from "../api/types";
+import { onFlightsChanged } from "../lib/flightEvents";
 
 export default function FlightsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -23,6 +24,7 @@ export default function FlightsPage() {
     const [reloadKey, setReloadKey] = useState(0);
     const [successMessage, setSuccessMessage] = useState("");
     const hasLoaded = useRef(cached !== undefined);
+
 
     useEffect(() => {
         const load = async () => {
@@ -59,6 +61,8 @@ export default function FlightsPage() {
         };
         void load();
     }, [cacheKey, filterAvailable, reloadKey]);
+
+    useEffect(() => onFlightsChanged(() => setReloadKey((k) => k + 1)), []);
 
     // keep the URL in sync so the filter survives a refresh and a shared link
     const handleFilterChange = (checked: boolean) => {

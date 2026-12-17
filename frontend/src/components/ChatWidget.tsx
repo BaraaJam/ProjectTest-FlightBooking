@@ -8,6 +8,8 @@ import { findFlightNumbers } from "../lib/flightNumbers";
 import { getAllFlights } from "../api/flights";
 import ChatFlightCard from "./ChatFlightCard";
 import { getConversationId } from "../lib/conversation";
+import { notifyFlightsChanged } from "../lib/flightEvents";
+
 
 // Builds one chat bubble object
 function createMessage(sender: ChatMessage["sender"], text: string): ChatMessage {
@@ -45,20 +47,30 @@ export default function ChatWidget() {
         try{
             const data = await sendChatMessage({ conversationId: getConversationId(), message: text});
             const numbers = findFlightNumbers(data.reply);
-            let flights: Flight[] = [];
 
-            if (numbers.length > 0) {
-                try {
-                    const allFlights = await getAllFlights();   // fresh, so the status is current
-                    flights = numbers
-                        .map((n) => allFlights.find((f) => f.flightNumber === n))
-                        .filter((f): f is Flight => f !== undefined);
-                } catch {
-                    // The cards are extra. If this fails, the text reply still shows.
-                }
+            let allFlights: Flight[] = [];
+            try {
+                allFlights = await getAllFlights();
+            } catch {
+                // The cards are extra. If this fails, the text reply still shows.
             }
 
-            setMessages((prev) => [...prev, { ...createMessage("assistant", data.reply), flights }]);
+            // Look up a flight by its number in one step
+            const byNumber = new Map(allFlights.map((f) => [f.flightNumber, f]));
+
+            const flights = numbers
+                .map((n) => byNumber.get(n))
+                .filter((f): f is Flight => f !== undefined);
+
+            setMessages((prev) => [
+                // update the old cards with the fresh status
+                ...prev.map((m) =>
+                    m.flights ? { ...m, flights: m.flights.map((f) => byNumber.get(f.flightNumber) ?? f) } : m
+                ),
+                { ...createMessage("assistant", data.reply), flights },
+            ]);
+
+            notifyFlightsChanged();
 
         } catch (err) {
             setError(
