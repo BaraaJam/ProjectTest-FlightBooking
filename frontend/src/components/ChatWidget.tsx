@@ -2,7 +2,7 @@ import remarkGfm from "remark-gfm";
 import Markdown from "react-markdown";
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, Send, X } from "lucide-react";
-import { sendChatMessage } from "../api/chat";
+import { streamChatMessage } from "../api/chat";
 import type { ChatMessage, Flight } from "../api/types";
 import { findFlightNumbers } from "../lib/flightNumbers";
 import { getAllFlights } from "../api/flights";
@@ -49,9 +49,20 @@ export default function ChatWidget() {
         setError(null);
         setIsSending(true);
 
-        try{
-            const data = await sendChatMessage({ conversationId: getConversationId(), message: text});
-            const numbers = findFlightNumbers(data.reply);
+        const replyId = crypto.randomUUID();
+        setMessages((prev) => [
+            ...prev,
+            { id: replyId, sender: "assistant", text: "", createdAt: new Date().toISOString() },
+        ]);
+
+        try {
+            const reply = await streamChatMessage(
+                { conversationId: getConversationId(), message: text },
+                (chunk) =>
+                    setMessages((prev) =>
+                        prev.map((m) => (m.id === replyId ? { ...m, text: m.text + chunk } : m))
+                    )
+            );
 
             let allFlights: Flight[] = [];
             try {
@@ -60,24 +71,23 @@ export default function ChatWidget() {
                 // The cards are extra. If this fails, the text reply still shows.
             }
 
-            // Look up a flight by its number in one step
             const byNumber = new Map(allFlights.map((f) => [f.flightNumber, f]));
-
-            const flights = numbers
+            const flights = findFlightNumbers(reply)
                 .map((n) => byNumber.get(n))
                 .filter((f): f is Flight => f !== undefined);
 
-            setMessages((prev) => [
-                // update the old cards with the fresh status
-                ...prev.map((m) =>
-                    m.flights ? { ...m, flights: m.flights.map((f) => byNumber.get(f.flightNumber) ?? f) } : m
-                ),
-                { ...createMessage("assistant", data.reply), flights },
-            ]);
+            setMessages((prev) =>
+                prev.map((m) => {
+                    if (m.id === replyId) return { ...m, text: reply, flights };
+                    return m.flights
+                        ? { ...m, flights: m.flights.map((f) => byNumber.get(f.flightNumber) ?? f) }
+                        : m;
+                })
+            );
 
             notifyFlightsChanged();
-
         } catch (err) {
+            setMessages((prev) => prev.filter((m) => !(m.id === replyId && m.text === "")));
             setError(
                 err instanceof TypeError
                     ? "The assistant can't be reached right now. Please try again later."
@@ -152,6 +162,7 @@ export default function ChatWidget() {
                     )}
 
                     {messages.map((m) => {
+                        if (m.sender === "assistant" && m.text === "") return null;
                         const isConfirm = m.sender === "assistant" && asksForConfirmation(m.text);
                         const showConfirmButtons = isConfirm && m.id === lastMessageId && !isSending;
 
@@ -210,7 +221,9 @@ export default function ChatWidget() {
                     ))}
 
 
-                    {isSending && <p className="text-sm text-slate-500">SkyAssist is answering…</p>}
+                    {isSending && messages[messages.length - 1]?.text === "" && (
+                        <p className="text-sm text-slate-500">SkyAssist is answering…</p>
+                    )}
                     {error && <p role="alert" className="max-w-[80%] min-h-0 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
                     <div ref={bottomRef}/>
 
