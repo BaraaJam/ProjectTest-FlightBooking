@@ -48,10 +48,17 @@ Users can browse flights, book one with a name and email, look up their bookings
 | Model | OpenAI through Spring AI `ChatClient` |
 | System prompt | Role, booking and cancel rules, confirm-before-acting, never invent data |
 | History | Last 10 messages per `conversationId`, stored with the Spring AI JDBC session repository |
-| Tools | Find available flights, find all flights, book, cancel, show my bookings |
+| Tools | Search available flights (flight number, destination, max price, date), find all flights, book, cancel, show my bookings |
 | Validation | The booking tool validates name and email with the DTO rules before it calls the service |
 | Streaming | `POST /api/chat/stream` returns the reply as a `Flux<String>` |
+| Current date | The prompt gets today's date on every request, so "tomorrow" works |
+| Language | Replies in the user's language. Names and emails do not change it; the default is English. |
 | Chat UI | Floating button. Full screen below 640px, a panel above. Markdown replies, typing indicator, error message. |
+| Suggested prompts | Starter buttons in an empty chat: available flights, my bookings, cancel |
+| Flight cards | Flight numbers in a reply are matched against `GET /api/flights` and shown as cards with a Book button |
+| Confirm buttons | A summary ends with "Reply confirm to continue." The UI detects it and shows Confirm and No. |
+| Live refresh | After each reply, the cards and the flights page refetch, so a chat booking shows at once |
+| Separate chats | One `conversationId` per browser tab, in `sessionStorage` |
 
 ## Screens
 
@@ -89,6 +96,7 @@ frontend/src/
 │   └── types.ts         mirrors the backend DTOs
 ├── components/
 │   ├── BookingForm.tsx  form with client-side validation
+│   ├── ChatFlightCard.tsx  compact flight card for the chat
 │   ├── ChatWidget.tsx   floating chat: messages, input, states
 │   ├── FlightListHeader.tsx  column labels for the list
 │   ├── FlightRow.tsx    one row: flight, route, price, action slot
@@ -96,7 +104,9 @@ frontend/src/
 │   └── Toast.tsx        bottom toast, rendered in a portal
 ├── lib/
 │   ├── cache.ts         in-memory list cache
-│   ├── conversation.ts  conversation id in localStorage
+│   ├── conversation.ts  conversation id in sessionStorage
+│   ├── flightEvents.ts  "flights changed" browser event
+│   ├── flightNumbers.ts finds flight numbers in a reply
 │   └── format.ts        date, time, EUR price
 └── pages/
     ├── FlightsPage.tsx
@@ -236,6 +246,10 @@ These are the decisions worth explaining in a review.
 | Duplicate seed rows on every restart | The provided runner now checks `count() > 0` before inserting. |
 | The AI could book with an invalid name or email | Tools call the service directly, so the controller's `@Valid` never runs. The booking tool runs the same DTO rules with `Validator` and returns the messages to the model. |
 | OpenAI rejected every request after tools were added | `gpt-6-luna` does not allow tools with reasoning on `/v1/chat/completions`. `reasoning-effort` is set to `none`. |
+| The chat could not show flight cards: the API sends text only | The frontend finds flight numbers in the reply and looks them up in the flight list it already loads. No backend change. |
+| A booking in the chat left the flights page stale | The chat fires a `flights:changed` window event. The page listens and bumps its `reloadKey`. |
+| "Show me FL009" failed for a booked flight | The search tool only sees available flights. The tool descriptions now send flight-number questions to the all-flights tool. |
+| The AI answered in Tamil after "book fl002 baraa ja, …" | Names and emails carry no language. The prompt keeps the earlier language, or English. |
 | Wide Markdown tables broke the chat bubble | The prompt asks for lists and EUR prices. `remark-gfm` still renders a table, and it scrolls sideways. |
 | Slow or failed request leaves a stale screen | An error never replaces a list that is already on screen. A banner appears above the current data, and the next visit refetches. |
 
@@ -280,6 +294,8 @@ The interface is a booking tool, not a marketing page. The price and status are 
 - The frontend does not add airports, sorting, or payments. The API has no data for them.
 - The chat shows only the messages of the current page visit. The backend keeps the history, but there is no endpoint to load it yet.
 - The AI can still make mistakes. Java validation and service rules protect the data.
+- Confirm-before-acting is a prompt rule. The AI usually follows it, but code does not enforce it.
+- Flight cards depend on the AI writing flight numbers, which the prompt requires.
 
 ---
 
@@ -309,8 +325,10 @@ The interface is a booking tool, not a marketing page. The price and status are 
 4. Add component tests for the API layer's error parsing.
 5. Login, so "my bookings" uses the signed-in user and not a typed email.
 6. A booking reference code plus email for lookups.
-7. Flight cards with a Book button inside the chat.
+7. Server-side confirm: a book or cancel tool only creates a pending action, and a separate confirm request runs it. Then the confirm step is enforced in code, not only in the prompt.
 8. A history endpoint, so old chat messages and their times show after a reload.
+9. Send flight data next to the reply text, so the cards do not depend on flight numbers in the text.
+10. Context quick replies from the backend, with structured output.
 
 ---
 
