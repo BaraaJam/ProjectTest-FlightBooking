@@ -10,6 +10,11 @@ import ChatFlightCard from "./ChatFlightCard";
 import { getConversationId } from "../lib/conversation";
 import { notifyFlightsChanged } from "../lib/flightEvents";
 
+// True when the AI asks for confirmation ("Reply confirm to continue.")
+function asksForConfirmation(text: string): boolean {
+    return /reply\W+confirm/i.test(text);
+}
+
 
 // Builds one chat bubble object
 function createMessage(sender: ChatMessage["sender"], text: string): ChatMessage {
@@ -92,6 +97,8 @@ export default function ChatWidget() {
         sendMessage(input.trim());
     };
 
+    const lastMessageId = messages[messages.length - 1]?.id;
+
     return (
         <>
             <button
@@ -144,30 +151,61 @@ export default function ChatWidget() {
                         </div>
                     )}
 
+                    {messages.map((m) => {
+                        const isConfirm = m.sender === "assistant" && asksForConfirmation(m.text);
+                        const showConfirmButtons = isConfirm && m.id === lastMessageId && !isSending;
+
+                        return (
+                            <div key={m.id} className="space-y-2">
+                                <div key={m.id} className={m.sender === "user" ? "flex justify-end" : "flex justify-start"}>
+                                    <div className={`max-w-[80%] rounded-md px-3 py-2 text-sm [&_table]:block [&_table]:overflow-x-auto [&_th]:px-2 [&_td]:px-2 [&_th]:text-left ${
+                                        m.sender === "user"
+                                            ? "whitespace-pre-wrap bg-slate-900 text-white"
+                                            : "bg-slate-100 text-slate-900 [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                                    }`}>
+                                        {m.sender === "assistant" ? <Markdown remarkPlugins={[remarkGfm]}>{m.text}</Markdown> : m.text}
+                                    </div>
+                                </div>
+
+                                {!isConfirm && m.flights && m.flights.length > 0 && (
+                                    <ul className="space-y-2">
+                                        {m.flights && m.flights.length > 0 && (
+                                            <ul className="space-y-2">
+                                                {m.flights.map((f) => (
+                                                    <ChatFlightCard
+                                                        key={f.id}
+                                                        flight={f}
+                                                        disabled={isSending}
+                                                        onBook={(n) => sendMessage(`Book ${n}`)}
+                                                    />
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </ul>
+                                )}
+
+                                {showConfirmButtons && (
+                                    <div className="flex gap-2">
+                                        <button type="button" onClick={() => sendMessage("confirm")}
+                                                className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white hover:bg-slate-800">
+                                            Confirm
+                                        </button>
+                                        <button type="button" onClick={() => sendMessage("no")}
+                                                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100">
+                                            No
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+
+
                     {messages.map((m) => (
                         <div key={m.id} className="space-y-2">
-                            <div key={m.id} className={m.sender === "user" ? "flex justify-end" : "flex justify-start"}>
-                                <div className={`max-w-[80%] rounded-md px-3 py-2 text-sm [&_table]:block [&_table]:overflow-x-auto [&_th]:px-2 [&_td]:px-2 [&_th]:text-left ${
-                                    m.sender === "user"
-                                        ? "whitespace-pre-wrap bg-slate-900 text-white"
-                                        : "bg-slate-100 text-slate-900 [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
-                                }`}>
-                                    {m.sender === "assistant" ? <Markdown remarkPlugins={[remarkGfm]}>{m.text}</Markdown> : m.text}
-                                </div>
-                            </div>
 
-                            {m.flights && m.flights.length > 0 && (
-                                <ul className="space-y-2">
-                                    {m.flights.map((f) => (
-                                        <ChatFlightCard
-                                            key={f.id}
-                                            flight={f}
-                                            disabled={isSending}
-                                            onBook={(n) => sendMessage(`Book ${n}`)}
-                                        />
-                                    ))}
-                                </ul>
-                            )}
+
+
                         </div>
                     ))}
 
