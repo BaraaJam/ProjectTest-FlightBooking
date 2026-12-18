@@ -2,11 +2,11 @@
 
 # Flight Reservation UI
 
-A React and TypeScript frontend for a provided Spring Boot flight booking API, extended with an AI booking assistant.
+A React and TypeScript frontend for a provided Spring Boot flight booking API, extended with SkyAssist, an AI booking assistant.
 
-Users can browse flights, book one with a name and email, look up their bookings by email, and cancel a booking. They can also do all of this in a chat with the assistant.
+Users can browse flights, book one with a name and email, look up their bookings by email, and cancel a booking. They can also do all of this in a chat with SkyAssist.
 
-> This repository is reused for two project tests: **1.** the React frontend, **2.** the AI assistant (Spring AI + OpenAI) on branch `feat/ai-assistant`.
+> This repository is reused for two project tests: **1.** the React frontend, **2.** SkyAssist, the AI assistant (Spring AI + OpenAI) on branch `feat/ai-assistant`.
 
 ![Flights list](docs/screenshots/flights.webp)
 
@@ -15,7 +15,7 @@ Users can browse flights, book one with a name and email, look up their bookings
 ## Contents
 
 - [Features](#features)
-- [AI assistant](#ai-assistant)
+- [SkyAssist (AI assistant)](#skyassist-ai-assistant)
 - [Screens](#screens)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
@@ -39,9 +39,9 @@ Users can browse flights, book one with a name and email, look up their bookings
 | Look up bookings by email | Server-side filter by passenger email |
 | Cancel a booking | Same row, with a pending state |
 | Responsive navigation | Inline links above 768px, a glass menu below |
-| AI chat assistant | Floating chat on every page. Searches, books, and cancels flights. |
+| SkyAssist chat | Floating AI assistant on every page, also opened from the navbar. Searches, books, and cancels flights. |
 
-## AI assistant
+## SkyAssist (AI assistant)
 
 | Part | Implementation |
 |---|---|

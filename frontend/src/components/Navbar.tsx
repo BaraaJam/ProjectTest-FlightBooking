@@ -7,7 +7,11 @@ const links = [
     { to: "/bookings", label: "My bookings" },
 ];
 
-export default function Navbar() {
+type NavbarProps = {
+    onOpenChat: () => void;
+};
+
+export default function Navbar({ onOpenChat }: NavbarProps) {
     const [isOpen, setIsOpen] = useState(false);
 
     return (
@@ -38,6 +42,13 @@ export default function Navbar() {
                             {link.label}
                         </NavLink>
                     ))}
+                    <button
+                        type="button"
+                        onClick={onOpenChat}
+                        className="text-[15px] font-medium tracking-tight text-slate-500 transition-colors hover:text-slate-900"
+                    >
+                        Ask SkyAssist
+                    </button>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -83,6 +94,17 @@ export default function Navbar() {
                             {link.label}
                         </NavLink>
                     ))}
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setIsOpen(false);
+                            onOpenChat();
+                        }}
+                        className="block w-full rounded-md px-3 py-2 text-left text-sm font-medium text-slate-600 transition-colors hover:bg-slate-900/5 hover:text-slate-900"
+                    >
+                        Ask SkyAssist
+                    </button>
 
                     <Link
                         to="/?available=true"

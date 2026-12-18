@@ -27,8 +27,12 @@ const SUGGESTED_PROMPTS = [
     "Cancel my booking",
 ];
 
-export default function ChatWidget() {
-    const [isOpen, setIsOpen] = useState(false);
+type ChatWidgetProps = {
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+};
+
+export default function ChatWidget({ isOpen, onOpenChange }: ChatWidgetProps) {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState("");
     const [isSending, setIsSending] = useState(false);
@@ -90,7 +94,7 @@ export default function ChatWidget() {
             setMessages((prev) => prev.filter((m) => !(m.id === replyId && m.text === "")));
             setError(
                 err instanceof TypeError
-                    ? "The assistant can't be reached right now. Please try again later."
+                    ? "SkyAssist can't be reached right now. Please try again later."
                     : err instanceof Error
                         ? err.message
                         : "Something went wrong."
@@ -113,8 +117,8 @@ export default function ChatWidget() {
         <>
             <button
                 type="button"
-                onClick={() => setIsOpen(true)}
-                aria-label="Open chat"
+                onClick={() => onOpenChange(true)}
+                aria-label="Open SkyAssist chat"
                 aria-hidden={isOpen}
                 tabIndex={isOpen ? -1 : 0}
                 className={`fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-md bg-slate-900 text-white shadow-lg transition-all duration-200 ease-out hover:bg-slate-800 motion-reduce:transition-none ${
@@ -125,7 +129,7 @@ export default function ChatWidget() {
             </button>
 
             <section
-                aria-label="Chat assistant"
+                aria-label="SkyAssist chat"
                 aria-hidden={!isOpen}
                 inert={!isOpen}
                 className={`fixed inset-x-0 bottom-0 top-20 z-40 flex origin-bottom flex-col overflow-hidden bg-white transition-all duration-200 ease-out sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[600px] sm:max-h-[calc(100dvh-3rem)] sm:w-96 sm:origin-bottom-right sm:rounded-md  sm:shadow-2xl motion-reduce:transition-none ${
@@ -135,8 +139,11 @@ export default function ChatWidget() {
                 }`}
             >
                 <header className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-                    <h2 className="font-semibold">SkyAssist</h2>
-                    <button type="button" onClick={() => setIsOpen(false)} aria-label="Close chat" className="rounded p-1 hover:bg-slate-100">
+                    <div>
+                        <h2 className="font-semibold leading-tight">SkyAssist</h2>
+                        <p className="text-xs text-slate-500">AI flight assistant</p>
+                    </div>
+                    <button type="button" onClick={() => onOpenChange(false)} aria-label="Close SkyAssist chat" className="rounded p-1 hover:bg-slate-100">
                         <X className="h-5 w-5" />
                     </button>
                 </header>
@@ -144,7 +151,7 @@ export default function ChatWidget() {
                 <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
                     {messages.length === 0 && (
                         <div className="space-y-3">
-                            <p className="text-sm text-slate-500">Hi! Ask me about flights, bookings or cancellations.</p>
+                            <p className="text-sm text-slate-500">Hi, I'm SkyAssist. Ask me about flights, bookings or cancellations.</p>
                             <div className="flex flex-wrap gap-2">
                                 {SUGGESTED_PROMPTS.map((prompt) => (
                                     <button
@@ -234,11 +241,11 @@ export default function ChatWidget() {
                     <input
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
-                        placeholder="Type a message…"
-                        aria-label="Message"
+                        placeholder="Ask SkyAssist…"
+                        aria-label="Message SkyAssist"
                         className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm selection:bg-slate-900 selection:text-white focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
                     />
-                    <button type="submit" disabled={isSending || !input.trim()} aria-label="Send" className="rounded-lg bg-slate-900 px-3 text-white disabled:opacity-50">
+                    <button type="submit" disabled={isSending || !input.trim()} aria-label="Send message to SkyAssist" className="rounded-lg bg-slate-900 px-3 text-white disabled:opacity-50">
                         <Send className="h-4 w-4" />
                     </button>
                 </form>
