@@ -13,6 +13,17 @@ spring:
     properties:
       hibernate:
         format_sql: false
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        model: gpt-6-luna
+        reasoning-effort: none
+
+    session:
+      repository:
+        jdbc:
+          initialize-schema: always
 
 springdoc:
   api-docs:

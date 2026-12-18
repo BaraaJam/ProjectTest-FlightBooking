@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronUp, Lock, Plane, PlaneTakeoff, Ticket } from "lucide-react";
 import { getAllFlights, getAvailableFlights } from "../api/flights";
@@ -8,6 +8,12 @@ import FlightRow from "../components/FlightRow";
 import Toast from "../components/Toast";
 import { readCache, writeCache } from "../lib/cache";
 import type { AvailableFlight, Flight } from "../api/types";
+import { onFlightsChanged } from "../lib/flightEvents";
+
+type FlightListRow = {
+    flight: Flight | AvailableFlight;
+    shown: boolean;
+};
 
 export default function FlightsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -24,12 +30,29 @@ export default function FlightsPage() {
     const [successMessage, setSuccessMessage] = useState("");
     const hasLoaded = useRef(cached !== undefined);
 
+    const visibleFlights = useMemo(
+        () =>
+            filterAvailable
+                ? flights.filter((flight) => !("status" in flight) || flight.status === "AVAILABLE")
+                : flights,
+        [flights, filterAvailable]
+    );
+    const visibleIndexById = useMemo(
+        () => new Map(visibleFlights.map((flight, index) => [flight.id, index])),
+        [visibleFlights]
+    );
+    const [listRows, setListRows] = useState<FlightListRow[]>(() =>
+        visibleFlights.map((flight) => ({ flight, shown: true }))
+    );
+
+
     useEffect(() => {
+        let cancelled = false;
+        let slowTimer: number | undefined;
+
         const load = async () => {
             // Only dim the list if the request is actually slow.
             // A fast refetch must not blink the content.
-            let slowTimer: number | undefined;
-
             if (hasLoaded.current) {
                 slowTimer = window.setTimeout(() => setIsRefreshing(true), 150);
             } else {
@@ -37,28 +60,84 @@ export default function FlightsPage() {
             }
 
             try {
-                if (filterAvailable) {
-                    const data = await getAvailableFlights();
-                    setFlights(data);
-                    writeCache(cacheKey, data);
-                } else {
-                    const data = await getAllFlights();
-                    setFlights(data);
-                    writeCache(cacheKey, data);
-                }
+                const data = filterAvailable
+                    ? await getAvailableFlights()
+                    : await getAllFlights();
+                if (cancelled) return;
+                setFlights(data);
+                writeCache(cacheKey, data);
                 setApiError("");
             } catch (err) {
+                if (cancelled) return;
                 setApiError(err instanceof Error ? err.message : "Something went wrong");
                 console.error(err);
             } finally {
                 if (slowTimer) window.clearTimeout(slowTimer);
-                hasLoaded.current = true;
-                setIsInitialLoading(false);
-                setIsRefreshing(false);
+                if (!cancelled) {
+                    hasLoaded.current = true;
+                    setIsInitialLoading(false);
+                    setIsRefreshing(false);
+                }
             }
         };
         void load();
+
+        return () => {
+            cancelled = true;
+            if (slowTimer) window.clearTimeout(slowTimer);
+        };
     }, [cacheKey, filterAvailable, reloadKey]);
+
+    useEffect(() => onFlightsChanged(() => setReloadKey((k) => k + 1)), []);
+
+    // Keep filtered-out rows mounted long enough to collapse. Rows entering later
+    // animate from Tailwind's starting: state, so remounting never skips the transition.
+    useEffect(() => {
+        const targetIndex = visibleIndexById;
+        const startFrame = requestAnimationFrame(() => {
+            setListRows((prev) => {
+                const previousIds = new Set(prev.map((row) => row.flight.id));
+                const next = prev.map((row) => {
+                    const index = targetIndex.get(row.flight.id);
+                    if (index === undefined) {
+                        return row.shown ? { ...row, shown: false } : row;
+                    }
+                    const flight = visibleFlights[index];
+                    return row.shown && row.flight === flight
+                        ? row
+                        : { ...row, flight, shown: true };
+                });
+
+                visibleFlights.forEach((flight, index) => {
+                    if (previousIds.has(flight.id)) return;
+                    const insertAt = next.findIndex((row) => {
+                        const rowIndex = targetIndex.get(row.flight.id);
+                        return rowIndex !== undefined && rowIndex > index;
+                    });
+                    const newRow = { flight, shown: true };
+                    if (insertAt === -1) {
+                        next.push(newRow);
+                    } else {
+                        next.splice(insertAt, 0, newRow);
+                    }
+                });
+
+                return next;
+            });
+        });
+
+        const timer = window.setTimeout(() => {
+            setListRows((prev) => {
+                const next = prev.filter((row) => targetIndex.has(row.flight.id));
+                return next.length === prev.length ? prev : next;
+            });
+        }, 650);
+
+        return () => {
+            cancelAnimationFrame(startFrame);
+            window.clearTimeout(timer);
+        };
+    }, [visibleFlights, visibleIndexById]);
 
     // keep the URL in sync so the filter survives a refresh and a shared link
     const handleFilterChange = (checked: boolean) => {
@@ -120,8 +199,8 @@ export default function FlightsPage() {
                     <p className="mt-1.5 flex items-center gap-1.5 text-sm text-slate-600">
                         <Plane size={13} className="text-slate-400" aria-hidden />
                         <span>
-                            <span className="tabular-nums">{flights.length}</span>{" "}
-                            {flights.length === 1 ? "flight" : "flights"}
+                            <span className="tabular-nums">{visibleFlights.length}</span>{" "}
+                            {visibleFlights.length === 1 ? "flight" : "flights"}
                         </span>
                         {isRefreshing && (
                             <span className="text-xs text-slate-400">Updating...</span>
@@ -154,8 +233,8 @@ export default function FlightsPage() {
                 />
             )}
 
-            {flights.length === 0 ? (
-                <p className="rounded-md border border-white/60 bg-white/80 px-4 py-6 text-center text-sm text-slate-600 backdrop-blur">
+            {listRows.length === 0 ? (
+                <p className="animate-fade-in rounded-md border border-white/60 bg-white/80 px-4 py-6 text-center text-sm text-slate-600 backdrop-blur">
                     No flights available.
                 </p>
             ) : (
@@ -166,11 +245,9 @@ export default function FlightsPage() {
                 >
                     <FlightListHeader />
 
-                    <ul
-                        key={filterAvailable ? "available" : "all"}
-                        className="animate-fade-in divide-y divide-slate-200/60"
-                    >
-                        {flights.map((flight) => {
+                    <ul>
+                        {listRows.map((row) => {
+                            const { flight } = row;
                             const status = "status" in flight ? flight.status : "AVAILABLE";
                             const canBook = status === "AVAILABLE";
                             const isOpen = selectedFlight?.id === flight.id;
@@ -184,6 +261,9 @@ export default function FlightsPage() {
                                     arrivalTime={flight.arrivalTime}
                                     price={flight.price}
                                     status={status}
+                                    collapsible
+                                    shown={row.shown}
+                                    divider={(visibleIndexById.get(flight.id) ?? 0) > 0}
                                     action={
                                         <button
                                             disabled={!canBook}

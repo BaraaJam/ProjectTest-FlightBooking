@@ -38,3 +38,20 @@ export type ProblemDetail = {
     instance?: string;
     timestamp?: string;
 };
+
+export type ChatRequest = {
+    conversationId: string;
+    message: string;
+};
+
+export type ChatResponse = {
+    reply: string;
+};
+
+export type ChatMessage = {
+    id: string;
+    sender: "user" | "assistant";
+    text: string;
+    createdAt: string;
+    flights?: Flight[];
+};

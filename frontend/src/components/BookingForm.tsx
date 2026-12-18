@@ -18,8 +18,15 @@ export default function BookingForm({ flight, onSuccess, onCancel }: BookingForm
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault(); // stops the browser from reloading the page
+
+        if (!form.name.trim()) {
+            setError("Please enter your name.");
+            return;
+        }
+
         setIsSubmitting(true);
         setError("");
+
         try {
             const booking = await bookFlight(flight.id, {
                 passengerName: form.name,
