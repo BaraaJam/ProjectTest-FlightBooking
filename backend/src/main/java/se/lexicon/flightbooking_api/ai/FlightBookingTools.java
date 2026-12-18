@@ -25,14 +25,18 @@ public class FlightBookingTools {
     private final Validator validator;
 
     @Tool(description = "Search available flights. All filters are optional. "
-            + "Without filters it returns all available flights")
+            + "Without filters it returns all available flights. "
+            + "It never returns booked flights.")
+
     public List<AvailableFlightDTO> searchAvailableFlights(
-            @ToolParam(required = false, description = "City, for example Paris") String destination,
+            @ToolParam(required = false, description = "Flight number, for example FL002") String flightNumber,
+            @ToolParam(required = false, description = "City name only, for example Paris. Never a flight number.") String destination,
             @ToolParam(required = false, description = "Maximum price in EUR") Double maxPrice,
             @ToolParam(required = false, description = "Departure date as yyyy-MM-dd") String departureDate) {
 
         LocalDate date = (departureDate == null || departureDate.isBlank()) ? null: LocalDate.parse(departureDate);
         return flightBookingService.findAvailableFlights().stream()
+                .filter(f -> flightNumber == null || f.flightNumber().equalsIgnoreCase(flightNumber))
                 .filter(f -> destination == null || f.destination().equalsIgnoreCase(destination))
                 .filter(f -> maxPrice == null || f.price() <= maxPrice)
                 .filter(f -> date == null || f.departureTime().toLocalDate().equals(date))
@@ -57,7 +61,8 @@ public class FlightBookingTools {
         return flightBookingService.bookFlight(flightId, request);
     }
 
-    @Tool(description = "Get all flights, both available and booked, with their status.")
+    @Tool(description = "Get all flights, both available and booked, with their status. "
+            + "Use it when the user asks about a specific flight number.")
     public List<FlightListDTO> findAllFlights() {
         return flightBookingService.findAll();
     }
